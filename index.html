@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Control Domótico ESP32</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    /* Pantalla de Login */
+    #login-screen {
+      margin-top: 12vh;
+      background: var(--card);
+      padding: 28px 22px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+
+    #login-screen h1 {
+      font-size: 1.45rem;
+      margin-bottom: 8px;
+    }
+
+    #login-screen p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 22px;
+    }
+
+    .input-pass {
+      width: 100%;
+      padding: 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1.15rem;
+      text-align: center;
+      letter-spacing: 3px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .input-pass:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin-top: 10px;
+      min-height: 20px;
+    }
+
+    /* Panel Principal */
+    #app-screen {
+      display: none;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    header h2 {
+      font-size: 1.25rem;
+    }
+
+    .btn-logout {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .status-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+    }
+
+    .status-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.online {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .dot.offline {
+      background: var(--danger);
+    }
+
+    .status-details {
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Tarjetas de Relés */
+    .grid-reles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .rele-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 125px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .rele-card.active {
+      border-color: var(--accent);
+      background: linear-gradient(145deg, #1e293b, #132e28);
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .rele-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .rele-pin {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.6);
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+
+    .toggle-pill {
+      width: 40px;
+      height: 22px;
+      background: #334155;
+      border-radius: 99px;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .rele-card.active .toggle-pill {
+      background: var(--accent);
+    }
+
+    .toggle-pill::after {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s;
+    }
+
+    .rele-card.active .toggle-pill::after {
+      transform: translateX(18px);
+    }
+
+    .rele-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .rele-state {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .rele-card.active .rele-state {
+      color: var(--accent);
+    }
+
+    /* Botón Especial Apagado Seguro V4 */
+    .safe-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .safe-info h3 {
+      font-size: 0.95rem;
+      margin-bottom: 3px;
+    }
+
+    .safe-info p {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .btn-safe {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--warning);
+      border: 1px solid var(--warning);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-safe.counting {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.72rem;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- PANTALLA DE CONTRASEÑA -->
+    <div id="login-screen">
+      <h1>Control Domótico</h1>
+      <p>Ingresa la contraseña familiar para acceder</p>
+      <input type="password" id="password-input" class="input-pass" placeholder="••••••••" inputmode="numeric">
+      <button class="btn-primary" onclick="verificarLogin()">Entrar</button>
+      <div id="login-error" class="error-msg"></div>
+    </div>
+
+    <!-- PANEL DE CONTROL -->
+    <div id="app-screen">
+      <header>
+        <h2>Panel ESP32</h2>
+        <button class="btn-logout" onclick="cerrarSesion()">Salir</button>
+      </header>
+
+      <div class="status-card">
+        <div class="status-top">
+          <span id="conn-dot" class="dot"></span>
+          <span id="conn-text">Conectando con ESP32...</span>
+        </div>
+        <div class="status-details">
+          <div id="info-v6">Red: Verificando...</div>
+          <div id="info-v7">Señal: Verificando...</div>
+        </div>
+      </div>
+
+      <div class="grid-reles" id="reles-container"></div>
+
+      <div class="safe-card">
+        <div class="safe-info">
+          <h3>Apagado Seguro (V4)</h3>
+          <p id="safe-desc">Corta el Relé 2 tras 30 segundos</p>
+        </div>
+        <button id="btn-v4" class="btn-safe" onclick="toggleApagadoSeguro()">Activar 30s</button>
+      </div>
+
+      <footer>Sincronización automática activa cada 2s</footer>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // CONFIGURACIÓN FÁCIL DE EDITAR
+    // ==========================================
+    const CONFIG = {
+      token: "nW8-IX2wNuIj8QNogkhfUfGZplAZNYph",
+      password: "76024982",
+      servidor: "https://blynk.cloud/external/api",
+      reles: [
+        { pin: "V0", gpio: "GPIO 22", nombre: "Relé 1" },
+        { pin: "V1", gpio: "GPIO 19", nombre: "Relé 2" },
+        { pin: "V2", gpio: "GPIO 18", nombre: "Relé 3" },
+        { pin: "V3", gpio: "GPIO 17", nombre: "Relé 4" }
+      ]
+    };
+
+    let estados = { V0: 0, V1: 0, V2: 0, V3: 0, V4: 0 };
+    let bloqueado = false;
+    let intervaloSync = null;
+    let cuentaRegresiva = null;
+    let segundosRestantes = 0;
+
+    // Verificar sesión guardada al abrir
+    window.onload = () => {
+      renderizarTarjetas();
+      if (localStorage.getItem("esp32_auth") === CONFIG.password) {
+        mostrarPanel();
+      }
+      document.getElementById("password-input").addEventListener("keyup", (e) => {
+        if (e.key === "Enter") verificarLogin();
+      });
+    };
+
+    function verificarLogin() {
+      const val = document.getElementById("password-input").value.trim();
+      const err = document.getElementById("login-error");
+      if (val === CONFIG.password) {
+        localStorage.setItem("esp32_auth", CONFIG.password);
+        err.textContent = "";
+        mostrarPanel();
+      } else {
+        err.textContent = "Contraseña incorrecta";
+      }
+    }
+
+    function cerrarSesion() {
+      localStorage.removeItem("esp32_auth");
+      clearInterval(intervaloSync);
+      document.getElementById("app-screen").style.display = "none";
+      document.getElementById("login-screen").style.display = "block";
+      document.getElementById("password-input").value = "";
+    }
+
+    function mostrarPanel() {
+      document.getElementById("login-screen").style.display = "none";
+      document.getElementById("app-screen").style.display = "block";
+      sincronizarTodo();
+      intervaloSync = setInterval(sincronizarTodo, 2000);
+    }
+
+    function renderizarTarjetas() {
+      const cont = document.getElementById("reles-container");
+      cont.innerHTML = CONFIG.reles.map(r => `
+        <div class="rele-card" id="card-${r.pin}" onclick="alternarRele('${r.pin}')">
+          <div class="rele-header">
+            <span class="rele-pin">${r.pin} · ${r.gpio}</span>
+            <div class="toggle-pill"></div>
+          </div>
+          <div>
+            <div class="rele-title">${r.nombre}</div>
+            <div class="rele-state" id="state-${r.pin}">APAGADO</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function actualizarUI() {
+      CONFIG.reles.forEach(r => {
+        const card = document.getElementById(`card-${r.pin}`);
+        const stateText = document.getElementById(`state-${r.pin}`);
+        const encendido = estados[r.pin] === 1;
+        card.classList.toggle("active", encendido);
+        stateText.textContent = encendido ? "ENCENDIDO" : "APAGADO";
+      });
+    }
+
+    async function alternarRele(pin) {
+      if (bloqueado) return;
+      bloqueado = true;
+      const nuevoValor = estados[pin] === 1 ? 0 : 1;
+      estados[pin] = nuevoValor;
+      actualizarUI();
+
+      try {
+        await fetch(`${CONFIG.servidor}/update?token=${CONFIG.token}&${pin}=${nuevoValor}`);
+      } catch (e) {
+        console.error("Error enviando comando:", e);
+      } finally {
+        setTimeout(() => { bloqueado = false; }, 400);
+      }
+    }
+
+    async function toggleApagadoSeguro() {
+      const nuevoValor = estados.V4 === 1 ? 0 : 1;
+      estados.V4 = nuevoValor;
+      gestionarVisualV4(nuevoValor);
+
+      try {
+        await fetch(`${CONFIG.servidor}/update?token=${CONFIG.token}&V4=${nuevoValor}`);
+      } catch (e) {
+        console.error("Error en V4:", e);
+      }
+    }
+
+    function gestionarVisualV4(activo) {
+      const btn = document.getElementById("btn-v4");
+      const desc = document.getElementById("safe-desc");
+
+      if (activo === 1 && !cuentaRegresiva) {
+        segundosRestantes = 30;
+        btn.classList.add("counting");
+        btn.textContent = `Cancelar (${segundosRestantes}s)`;
+        desc.textContent = "Apagando Relé 2 automáticamente...";
+
+        cuentaRegresiva = setInterval(() => {
+          segundosRestantes--;
+          if (segundosRestantes > 0) {
+            btn.textContent = `Cancelar (${segundosRestantes}s)`;
+          } else {
+            detenerVisualV4();
+          }
+        }, 1000);
+      } else if (activo === 0 && cuentaRegresiva) {
+        detenerVisualV4();
+      }
+    }
+
+    function detenerVisualV4() {
+      clearInterval(cuentaRegresiva);
+      cuentaRegresiva = null;
+      const btn = document.getElementById("btn-v4");
+      const desc = document.getElementById("safe-desc");
+      btn.classList.remove("counting");
+      btn.textContent = "Activar 30s";
+      desc.textContent = "Corta el Relé 2 tras 30 segundos";
+    }
+
+    async function sincronizarTodo() {
+      if (bloqueado) return;
+      try {
+        const [resConn, resPins] = await Promise.all([
+          fetch(`${CONFIG.servidor}/isHardwareConnected?token=${CONFIG.token}`),
+          fetch(`${CONFIG.servidor}/get?token=${CONFIG.token}&V0&V1&V2&V3&V4&V6&V7`)
+        ]);
+
+        const conectado = await resConn.text();
+        const dot = document.getElementById("conn-dot");
+        const connText = document.getElementById("conn-text");
+
+        if (conectado.trim() === "true") {
+          dot.className = "dot online";
+          connText.textContent = "ESP32 En Línea";
+        } else {
+          dot.className = "dot offline";
+          connText.textContent = "ESP32 Desconectado";
+        }
+
+        const datos = await resPins.json();
+        estados.V0 = parseInt(datos.V0) || 0;
+        estados.V1 = parseInt(datos.V1) || 0;
+        estados.V2 = parseInt(datos.V2) || 0;
+        estados.V3 = parseInt(datos.V3) || 0;
+        estados.V4 = parseInt(datos.V4) || 0;
+
+        actualizarUI();
+        gestionarVisualV4(estados.V4);
+
+        if (datos.V6) document.getElementById("info-v6").textContent = datos.V6;
+        if (datos.V7) document.getElementById("info-v7").textContent = datos.V7;
+      } catch (e) {
+        document.getElementById("conn-dot").className = "dot offline";
+        document.getElementById("conn-text").textContent = "Sin conexión a Internet";
+      }
+    }
+  </script>
+</body>
+</html>
