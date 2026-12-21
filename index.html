@@ -17,7 +17,6 @@
       --accent: #10b981;
       --accent-glow: rgba(16, 185, 129, 0.25);
       --danger: #ef4444;
-      --warning: #f59e0b;
       --border: #334155;
     }
 
@@ -254,46 +253,6 @@
       color: var(--accent);
     }
 
-    /* Botón Especial Apagado Seguro V4 */
-    .safe-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .safe-info h3 {
-      font-size: 0.95rem;
-      margin-bottom: 3px;
-    }
-
-    .safe-info p {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .btn-safe {
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--warning);
-      border: 1px solid var(--warning);
-      padding: 10px 14px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .btn-safe.counting {
-      background: var(--danger);
-      color: #fff;
-      border-color: var(--danger);
-    }
-
     footer {
       text-align: center;
       color: var(--muted);
@@ -333,14 +292,6 @@
 
       <div class="grid-reles" id="reles-container"></div>
 
-      <div class="safe-card">
-        <div class="safe-info">
-          <h3>Apagado Seguro (V4)</h3>
-          <p id="safe-desc">Corta el Relé 2 tras 30 segundos</p>
-        </div>
-        <button id="btn-v4" class="btn-safe" onclick="toggleApagadoSeguro()">Activar 30s</button>
-      </div>
-
       <footer>Sincronización automática activa cada 2s</footer>
     </div>
   </div>
@@ -361,13 +312,10 @@
       ]
     };
 
-    let estados = { V0: 0, V1: 0, V2: 0, V3: 0, V4: 0 };
+    let estados = { V0: 0, V1: 0, V2: 0, V3: 0 };
     let bloqueado = false;
     let intervaloSync = null;
-    let cuentaRegresiva = null;
-    let segundosRestantes = 0;
 
-    // Verificar sesión guardada al abrir
     window.onload = () => {
       renderizarTarjetas();
       if (localStorage.getItem("esp32_auth") === CONFIG.password) {
@@ -447,57 +395,12 @@
       }
     }
 
-    async function toggleApagadoSeguro() {
-      const nuevoValor = estados.V4 === 1 ? 0 : 1;
-      estados.V4 = nuevoValor;
-      gestionarVisualV4(nuevoValor);
-
-      try {
-        await fetch(`${CONFIG.servidor}/update?token=${CONFIG.token}&V4=${nuevoValor}`);
-      } catch (e) {
-        console.error("Error en V4:", e);
-      }
-    }
-
-    function gestionarVisualV4(activo) {
-      const btn = document.getElementById("btn-v4");
-      const desc = document.getElementById("safe-desc");
-
-      if (activo === 1 && !cuentaRegresiva) {
-        segundosRestantes = 30;
-        btn.classList.add("counting");
-        btn.textContent = `Cancelar (${segundosRestantes}s)`;
-        desc.textContent = "Apagando Relé 2 automáticamente...";
-
-        cuentaRegresiva = setInterval(() => {
-          segundosRestantes--;
-          if (segundosRestantes > 0) {
-            btn.textContent = `Cancelar (${segundosRestantes}s)`;
-          } else {
-            detenerVisualV4();
-          }
-        }, 1000);
-      } else if (activo === 0 && cuentaRegresiva) {
-        detenerVisualV4();
-      }
-    }
-
-    function detenerVisualV4() {
-      clearInterval(cuentaRegresiva);
-      cuentaRegresiva = null;
-      const btn = document.getElementById("btn-v4");
-      const desc = document.getElementById("safe-desc");
-      btn.classList.remove("counting");
-      btn.textContent = "Activar 30s";
-      desc.textContent = "Corta el Relé 2 tras 30 segundos";
-    }
-
     async function sincronizarTodo() {
       if (bloqueado) return;
       try {
         const [resConn, resPins] = await Promise.all([
           fetch(`${CONFIG.servidor}/isHardwareConnected?token=${CONFIG.token}`),
-          fetch(`${CONFIG.servidor}/get?token=${CONFIG.token}&V0&V1&V2&V3&V4&V6&V7`)
+          fetch(`${CONFIG.servidor}/get?token=${CONFIG.token}&V0&V1&V2&V3&V6&V7`)
         ]);
 
         const conectado = await resConn.text();
@@ -517,10 +420,8 @@
         estados.V1 = parseInt(datos.V1) || 0;
         estados.V2 = parseInt(datos.V2) || 0;
         estados.V3 = parseInt(datos.V3) || 0;
-        estados.V4 = parseInt(datos.V4) || 0;
 
         actualizarUI();
-        gestionarVisualV4(estados.V4);
 
         if (datos.V6) document.getElementById("info-v6").textContent = datos.V6;
         if (datos.V7) document.getElementById("info-v7").textContent = datos.V7;
